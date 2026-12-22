@@ -115,6 +115,43 @@ export class BexioClient {
     }
   }
 
+  /**
+   * GET a v4.0 list endpoint with the tools' `limit`/`offset` contract.
+   *
+   * Bexio v4.0 lists page with `page` + `limit`, answer `{ data, paging }` and
+   * silently ignore `offset` (they return page 1 again; verified on expenses and
+   * purchase/bills, 2026-12-22). So `offset` is translated into page numbers: one
+   * request when it sits on a page boundary, otherwise the two pages spanning
+   * [offset, offset + limit), cut to exactly `limit` rows. `paging` (item_count,
+   * page_count) is passed through so callers can check they saw everything.
+   */
+  private async listV4Page(
+    endpoint: string,
+    params: PaginationParams & Record<string, unknown> = {}
+  ): Promise<unknown> {
+    const { offset: start = 0, ...query } = params;
+    if (start === 0) {
+      return this.makeVersionedRequest("4.0", "GET", endpoint, query);
+    }
+    const size = query.limit ?? 50;
+    const firstPage = Math.floor(start / size) + 1;
+    const skip = start % size;
+    const first = await this.makeVersionedRequest<{ data: unknown[] }>("4.0", "GET", endpoint, {
+      ...query,
+      limit: size,
+      page: firstPage,
+    });
+    if (skip === 0) {
+      return first;
+    }
+    const second = await this.makeVersionedRequest<{ data: unknown[] }>("4.0", "GET", endpoint, {
+      ...query,
+      limit: size,
+      page: firstPage + 1,
+    });
+    return { ...first, data: [...first.data, ...second.data].slice(skip, skip + size) };
+  }
+
   // ===== CONTACT GROUPS =====
   async listContactGroups(params: PaginationParams = {}): Promise<unknown[]> {
     return this.makeRequest("GET", "/contact_group", params);
@@ -1938,8 +1975,8 @@ export class BexioClient {
   }
 
   // ===== BILLS (Creditor Invoices - PURCH-01, v4.0 API) =====
-  async listBills(params: PaginationParams = {}): Promise<unknown[]> {
-    return this.makeVersionedRequest("4.0", "GET", "purchase/bills", params);
+  async listBills(params: PaginationParams = {}): Promise<unknown> {
+    return this.listV4Page("purchase/bills", { ...params });
   }
 
   async getBill(billId: string): Promise<unknown> {
@@ -1958,7 +1995,7 @@ export class BexioClient {
     return this.makeVersionedRequest("4.0", "DELETE", `purchase/bills/${billId}`);
   }
 
-  async searchBills(searchParams: Record<string, unknown>[], queryParams?: { limit?: number; offset?: number }): Promise<unknown[]> {
+  async searchBills(searchParams: Record<string, unknown>[], queryParams?: { limit?: number; offset?: number }): Promise<unknown> {
     // Bexio v4.0 bills API does not support POST /search — use GET with query params.
     const params: Record<string, unknown> = { ...queryParams };
     for (const criterion of searchParams) {
@@ -1966,7 +2003,7 @@ export class BexioClient {
         params[criterion.field as string] = criterion.value;
       }
     }
-    return this.makeVersionedRequest("4.0", "GET", "purchase/bills", params);
+    return this.listV4Page("purchase/bills", params);
   }
 
   async issueBill(billId: string): Promise<unknown> {
@@ -1988,8 +2025,8 @@ export class BexioClient {
   }
 
   // ===== EXPENSES (PURCH-02, v4.0 API) =====
-  async listExpenses(params: PaginationParams = {}): Promise<unknown[]> {
-    return this.makeVersionedRequest("4.0", "GET", "expenses", params);
+  async listExpenses(params: PaginationParams = {}): Promise<unknown> {
+    return this.listV4Page("expenses", { ...params });
   }
 
   async getExpense(expenseId: string): Promise<unknown> {
@@ -2030,8 +2067,8 @@ export class BexioClient {
   }
 
   // ===== OUTGOING PAYMENTS (PURCH-04, v4.0 API, flat endpoint) =====
-  async listOutgoingPayments(params: PaginationParams & { bill_id?: string } = {}): Promise<unknown[]> {
-    return this.makeVersionedRequest("4.0", "GET", "purchase/outgoing-payments", params);
+  async listOutgoingPayments(params: PaginationParams & { bill_id?: string } = {}): Promise<unknown> {
+    return this.listV4Page("purchase/outgoing-payments", { ...params });
   }
 
   async getOutgoingPayment(paymentId: string): Promise<unknown> {
@@ -2069,8 +2106,8 @@ export class BexioClient {
 
   // ===== EMPLOYEES (PAY-01, v4.0 payroll API; v2.0 /employee returns 404) =====
   // Note: Payroll module may not be enabled - handlers check availability
-  async listEmployees(params: PaginationParams = {}): Promise<unknown[]> {
-    return this.makeVersionedRequest("4.0", "GET", "payroll/employees", params);
+  async listEmployees(params: PaginationParams = {}): Promise<unknown> {
+    return this.listV4Page("payroll/employees", { ...params });
   }
 
   async getEmployee(employeeId: string): Promise<unknown> {

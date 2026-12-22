@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — v4.0 lists ignored `offset` and repeated the first page
+`list_expenses`, `list_bills`, `search_bills`, `list_outgoing_payments` and
+`list_employees` call bexio's v4.0 API, which pages with `page` and silently ignores
+`offset`. Every call with an offset returned page 1 again, so records past the first
+`limit` (50 by default) were unreachable. The offset is now translated into pages and
+the result holds exactly `limit` rows from `offset`. `paging.item_count` stays in the
+response so callers can check they saw every record.
+
 ## [2.6.2] - 2026-09-27
 
 ### Fixed — Claude Desktop stored the bexio token in plain text
