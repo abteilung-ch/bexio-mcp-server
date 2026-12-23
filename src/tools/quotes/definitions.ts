@@ -155,7 +155,8 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: "send_quote",
-    description: "Send a quote",
+    description:
+      "Send an issued quote by e-mail through Bexio. The message must contain the placeholder [Network Link], which Bexio replaces with the link to the quote.",
     annotations: { destructiveHint: false },
     inputSchema: {
       type: "object",
@@ -164,8 +165,18 @@ export const toolDefinitions: Tool[] = [
           type: "integer",
           description: "The ID of the quote to send",
         },
+        recipient_email: { type: "string", description: "Recipient e-mail address" },
+        subject: { type: "string", description: "E-mail subject" },
+        message: {
+          type: "string",
+          description: "E-mail body; must contain [Network Link]",
+        },
+        mark_as_open: {
+          type: "boolean",
+          description: "Set the quote status to open after sending",
+        },
       },
-      required: ["quote_id"],
+      required: ["quote_id", "recipient_email", "subject", "message"],
     },
   },
   {

@@ -128,8 +128,8 @@ export const handlers: Record<string, HandlerFn> = {
   },
 
   send_quote: async (client, args) => {
-    const { quote_id } = SendQuoteParamsSchema.parse(args);
-    return client.sendQuote(quote_id);
+    const { quote_id, ...body } = SendQuoteParamsSchema.parse(args);
+    return client.sendQuote(quote_id, body);
   },
 
   create_order_from_quote: async (client, args) => {

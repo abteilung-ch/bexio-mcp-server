@@ -75,6 +75,12 @@ export type DeclineQuoteParams = z.infer<typeof DeclineQuoteParamsSchema>;
 
 export const SendQuoteParamsSchema = z.object({
   quote_id: z.number().int().positive(),
+  recipient_email: z.string().email(),
+  subject: z.string().min(1),
+  message: z.string().includes("[Network Link]", {
+    message: "message must contain the placeholder [Network Link]",
+  }),
+  mark_as_open: z.boolean().optional(),
 });
 
 export type SendQuoteParams = z.infer<typeof SendQuoteParamsSchema>;

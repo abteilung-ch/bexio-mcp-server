@@ -806,8 +806,16 @@ export class BexioClient {
     return this.makeRequest("POST", `/kb_offer/${quoteId}/reject`);
   }
 
-  async sendQuote(quoteId: number): Promise<unknown> {
-    return this.makeRequest("POST", `/kb_offer/${quoteId}/send`);
+  async sendQuote(
+    quoteId: number,
+    body: {
+      recipient_email: string;
+      subject: string;
+      message: string;
+      mark_as_open?: boolean;
+    }
+  ): Promise<unknown> {
+    return this.makeRequest("POST", `/kb_offer/${quoteId}/send`, undefined, body);
   }
 
   async createOrderFromQuote(quoteId: number): Promise<unknown> {
